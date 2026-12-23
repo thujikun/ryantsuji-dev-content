@@ -30,16 +30,16 @@ We are rebuilding one of our existing customer-facing e-commerce services on an 
 
 The short version: **the faster AI writes code, the more verification becomes the bottleneck.** Verification needs production-like environments, and one or two of them is nowhere near enough. So we wanted two things from the database:
 
-- it waits for free while idle (as long as it stays within the free tier)
-- it clones production's shape quickly, as many times as we need
+- It waits for free while idle (as long as it stays within the free tier).
+- It clones production's shape quickly, as many times as we need.
 
 Keeping customer PII out of those clones is handled by combining the database's branches with our own anonymization.
 
 Where we are today:
 
-- Opening a pull request stands up a preview environment with its own database. In our setup, the database branch is ready in a median of 29 seconds
-- For the development side (staging, previews and local machines), the only thing that reads the production database is one anonymization job every morning. Every development-side database is a branch of that anonymized copy
-- Local development and the test suites are kept on the same TiDB version as production
+- Opening a pull request stands up a preview environment with its own database. In our setup, the database branch is ready in a median of 29 seconds.
+- For the development side (staging, previews and local machines), the only thing that reads the production database is one anonymization job every morning. Every development-side database is a branch of that anonymized copy.
+- Local development and the test suites are kept on the same TiDB version as production.
 
 ## AI speeds up writing, and verification piles up
 
@@ -72,7 +72,7 @@ TiDB Cloud Starter (formerly TiDB Cloud Serverless) is [a fully managed, multi-t
 | | Aurora Serverless | TiDB Cloud Starter |
 |---|---|---|
 | While idle | Instance is free; storage and other cluster charges continue | Compute scales to zero; storage is free within the free tier |
-| Starting again | About 15 seconds to resume from pause | In our usage, no wake-up step at all |
+| Starting again | About 15 seconds to resume from pause | No cold start at all |
 | A database per feature | Create a clone, attach an instance | Branch off an anonymized copy |
 
 A short aside: the same reasoning is why this service runs on Google Cloud Run rather than AWS ECS on Fargate. Cloud Run's minimum instances [default to zero](https://docs.cloud.google.com/run/docs/configuring/min-instances), it starts instances when requests arrive, and [idle instances aren't billed](https://cloud.google.com/run/pricing). An ECS service can scale its task count down to zero too, but scaling back out is driven by [metrics](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-auto-scaling.html), not by an incoming request. Preview environments see almost no traffic, so for both the database and the compute the question was the same: can it wait for free?
@@ -83,26 +83,26 @@ Now for how it actually works.
 
 At 5:00 every morning (JST), a job reads the production database, anonymizes it, and loads the result into a separate instance. I'll call that anonymized copy **golden** from here on.
 
-- Golden's schema is rebuilt every time to match the migration version production is currently on, and then every production row is loaded again
-- Anonymization replaces only the columns that hold personal data, with deterministic substitutes. Every other column, including the keys that link rows together, is copied as is, so relationships in the data look exactly like production
-- At 6:00, staging's database is replaced with a fresh branch of golden. Ordinary deploys never replace it, so merges landing throughout the day don't wipe data someone is in the middle of checking
+- Golden's schema is rebuilt every time to match the migration version production is currently on, and then every production row is loaded again.
+- Anonymization replaces only the columns that hold personal data, with deterministic substitutes. Every other column, including the keys that link rows together, is copied as is, so relationships in the data look exactly like production.
+- At 6:00, staging's database is replaced with a fresh branch of golden. Ordinary deploys never replace it, so merges landing throughout the day don't wipe data someone is in the middle of checking.
 
 The property we care most about is that **customer PII never ends up in development-side data.** One golden copy can be branched as many times as we need, so the development side only has to read production once a day.
 
-- For the development side, that morning job is the only thing that reads production, and it can only read. There is no path that reads production on behalf of an individual pull request
-- That job runs inside the production environment. From the development environment, where pull-request code runs, neither the production database nor the credential that reads it is reachable
-- Every column in the schema has to declare whether it holds personal data, and static analysis enforces it. You can't add a column without making that call, and the anonymization targets are derived from those declarations
-- The anonymized output also ships as a local dataset, so developers can run their local stack on production-shaped data without ever touching a production credential
+- For the development side, that morning job is the only thing that reads production, and it can only read. There is no path that reads production on behalf of an individual pull request.
+- That job runs inside the production environment. From the development environment, where pull-request code runs, neither the production database nor the credential that reads it is reachable.
+- Every column in the schema has to declare whether it holds personal data, and static analysis enforces it. You can't add a column without making that call, and the anonymization targets are derived from those declarations.
+- The anonymized output also ships as a local dataset, so developers can run their local stack on production-shaped data without ever touching a production credential.
 
 ## Open a pull request, get a database
 
 A preview environment comes up when a pull request is opened.
 
-1. Opening the pull request cuts a branch off golden for that pull request
-2. The pull request's own migrations are applied to that branch, so a schema change can be exercised in a preview before it merges
-3. The preview is published only after the migrations succeed. A version whose migrations fail is never published
-4. Every push that passes CI refreshes the same preview
-5. Merging or closing the pull request tears the preview down, branch included. A daily scheduled job catches anything left behind, along with previews idle for seven days
+1. Opening the pull request cuts a branch off golden for that pull request.
+2. The pull request's own migrations are applied to that branch, so a schema change can be exercised in a preview before it merges.
+3. The preview is published only after the migrations succeed. A version whose migrations fail is never published.
+4. Every push that passes CI refreshes the same preview.
+5. Merging or closing the pull request tears the preview down, branch included. A daily scheduled job catches anything left behind, along with previews idle for seven days.
 
 Across the 15 runs between December 17 and 23 that created a new branch, the database branch was ready in 21 to 36 seconds, with a median of 29. That covers requesting the branch, waiting for it to become usable, and setting its connection password. The full preview environment, including building and publishing the app, took 4.5 to 5 minutes across five runs we measured in September and October.
 
@@ -124,19 +124,19 @@ One thing a single container can't reproduce is TiFlash, the columnar replica. L
 
 ## Being honest about the rough edges
 
-- **Branches have a limit.** The default is five per organization. That isn't enough when every pull request gets its own, so previews start only when a pull request is opened, and the limit can be raised on request
-- **Branching is still in beta.** The official docs say branch creation "usually completes within a few minutes". The 29 seconds above is what we measured in our setup
-- **Automated end-to-end checks aren't there yet.** Today, agents verify previews in a browser; running an end-to-end suite per feature is still ahead of us
-- **Everything rides on the morning refresh.** If golden doesn't refresh, staging and every preview keep yesterday's data. An alert fires if it hasn't refreshed in 26 hours
-- **TiDB isn't the only database that branches.** Neon also offers branches that copy data and can scale to zero. PlanetScale is MySQL-compatible and has branches too, but its development branches copy only the schema; copying the data takes a separate feature. Our current service runs on MySQL and we have to keep moving data out of it, so MySQL compatibility was part of the decision too
+- **Branches have a limit.** The default is five per organization. That isn't enough when every pull request gets its own, so previews start only when a pull request is opened, and the limit can be raised on request.
+- **Branching is still in beta.** The official docs say branch creation "usually completes within a few minutes". The 29 seconds above is what we measured in our setup.
+- **Automated end-to-end checks aren't there yet.** Today, agents verify previews in a browser; running an end-to-end suite per feature is still ahead of us.
+- **Everything rides on the morning refresh.** If golden doesn't refresh, staging and every preview keep yesterday's data. An alert fires if it hasn't refreshed in 26 hours.
+- **TiDB isn't the only database that branches.** Neon also offers branches that copy data and can scale to zero. PlanetScale is MySQL-compatible and has branches too, but its development branches copy only the schema; copying the data takes a separate feature. Our current service runs on MySQL and we have to keep moving data out of it, so MySQL compatibility was part of the decision too.
 
 ## Summary
 
-- The faster AI writes code, the more verification is the bottleneck, and a customer-facing service needs production-like environments to verify in
-- One or two environments isn't enough; we want one per feature, fast
-- That makes cost and speed the deciding factors. We chose TiDB because it waits for free within the free tier, has no wake-up step in our usage, and can clone production's shape as a branch
-- Staging and every pull request's preview branch off a daily-anonymized copy of production. The development side reads production once a day, and PII never ends up in development-side data
-- Local development and the tests are kept on the same TiDB version as production
+- The faster AI writes code, the more verification is the bottleneck, and a customer-facing service needs production-like environments to verify in.
+- One or two environments isn't enough; we want one per feature, fast.
+- That makes cost and speed the deciding factors. We chose TiDB because it waits for free within the free tier, has no cold start, and can clone production's shape as a branch.
+- Staging and every pull request's preview branch off a daily-anonymized copy of production. The development side reads production once a day, and PII never ends up in development-side data.
+- Local development and the tests are kept on the same TiDB version as production.
 
 **The more of the implementation we hand to AI, the less we need any single environment to be fast, and the more we need the database to keep as many disposable, production-shaped environments as we need waiting for free.**
 
