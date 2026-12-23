@@ -14,6 +14,7 @@ lang: "ja"
 syndication:
   zenn:
     publishAt: "2026-12-25T08:30:00+09:00"
+cover: /images/posts/tidb-ai-native-dev-env.ja.cover.png
 ---
 
 みなさまこんにちは！エアークローゼットでCTOをしている[辻](https://x.com/RyanAircloset)です。
