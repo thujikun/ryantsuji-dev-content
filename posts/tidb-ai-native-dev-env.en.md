@@ -28,6 +28,10 @@ When I wrote about [the harness behind our internal AI platform](/posts/ai-harne
 
 We are rebuilding one of our existing customer-facing e-commerce services on an AI-native development setup. This post is about the database underneath it, and why it is TiDB.
 
+TiDB is best known as a distributed database that scales writes horizontally, and I suspect that is why most teams adopt it: writes can keep growing without the application having to own the sharding. That matters to us too, of course.
+
+But it is not the main reason we chose it. What decided it was not how far the database can grow in production, but how cheaply and quickly it lets us handle the environments we spin up and throw away during development.
+
 The short version: **the faster AI writes code, the more verification becomes the bottleneck.** Verification needs production-like environments, and one or two of them is nowhere near enough. So we wanted two things from the database:
 
 - It waits for free while idle (as long as it stays within the free tier).
