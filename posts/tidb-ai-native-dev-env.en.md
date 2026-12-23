@@ -43,7 +43,7 @@ Where we are today:
 
 ## AI speeds up writing, and verification piles up
 
-AI will keep making implementation faster. What that leaves as the bottleneck, I think, is verifying what was written.
+AI will keep making implementation faster. What that leaves as the bottleneck, I think, is verifying what was implemented.
 
 Verification gets faster with AI too. In our workflow, AI reviews every pull request first and a human merges it. But for a customer-facing service, tests and review alone don't guarantee quality. Some problems only show up when you click through the real screens against data that looks like production.
 
