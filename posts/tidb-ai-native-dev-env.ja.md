@@ -13,6 +13,7 @@ tags:
 lang: "ja"
 syndication:
   zenn:
+    id: "4456f7ea0a979e"
     publishAt: "2026-12-25T08:30:00+09:00"
 cover: /images/posts/tidb-ai-native-dev-env.ja.cover.png
 ---
