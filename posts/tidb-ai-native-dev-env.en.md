@@ -15,7 +15,7 @@ syndication:
   devto:
     id: 5350420
     slug: "verification-is-the-bottleneck-why-our-ai-native-dev-environments-run-on-tidb-branches-3fab-temp-slug-7132948"
-    contentHash: "00fa075f8f15f0b0"
+    contentHash: "4364f7063e9c147b"
     publishAt: "2026-12-25T08:30:00+09:00"
 cover: /images/posts/tidb-ai-native-dev-env.en.cover.png
 ---
