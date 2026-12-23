@@ -26,7 +26,7 @@ This is day 25 of the [TiDB Advent Calendar 2026](https://qiita.com/advent-calen
 
 When I wrote about [the harness behind our internal AI platform](/posts/ai-harness-intro), I admitted that the same approach would not carry over to a consumer product as-is, and promised to write about that separately. [The post on non-engineers shipping PRs](/posts/cortex-non-engineer-prs) deferred the consumer side too. This post covers one part of it.
 
-We are rebuilding airCloset Mall, a customer-facing e-commerce service, on an AI-native development setup. This post is about the database underneath it, and why it is TiDB.
+We are rebuilding one of our existing customer-facing e-commerce services on an AI-native development setup. This post is about the database underneath it, and why it is TiDB.
 
 The short version: **the faster AI writes code, the more verification becomes the bottleneck.** Verification needs production-like environments, and one or two of them is nowhere near enough. So we wanted two things from the database:
 
